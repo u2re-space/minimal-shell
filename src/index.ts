@@ -56,6 +56,7 @@ const ALL_NAV_ITEMS = [
     { id: "viewer", name: "Markdown", icon: "eye" },
     { id: "explorer", name: "Explorer", icon: "folder" },
     { id: "workcenter", name: "Work Center", icon: "lightning" },
+    { id: "calendar", name: "Calendar", icon: "calendar-dots" },
     /* CWSP network diagnostics — default home on Capacitor CWSAndroid. */
     { id: "network", name: "Network", icon: "wifi-high" },
     { id: "settings", name: "Settings", icon: "gear" },
