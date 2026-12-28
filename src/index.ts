@@ -346,11 +346,15 @@ export class MinimalShell extends ShellBase {
         }
     }
 
+    private iframeBridgeCleanup: (() => void) | null = null;
+
     /**
      * Frameless iframe embeds are owned by the parent shell. Back must close the parent
-     * window instead of navigating this minimal shell to a home/root state.
+     * window instead of navigating this minimal shell to a home/root state; parent menu
+     * can ask the child to switch to settings/history.
      */
     private setupFramelessIframeBackBridge(): void {
+        this.iframeBridgeCleanup?.();
         const onPop = (event: PopStateEvent): void => {
             if (!this.isFramelessIframe()) return;
             event.stopImmediatePropagation?.();
@@ -361,7 +365,45 @@ export class MinimalShell extends ShellBase {
                 /* ignore */
             }
         };
+        const onMessage = (event: MessageEvent): void => {
+            if (!this.isFramelessIframe()) return;
+            const data = event.data as {
+                type?: string;
+                view?: string;
+                params?: Record<string, unknown>;
+            } | null;
+            if (!data || data.type !== "cwsp:iframe-navigate") return;
+            const viewId = String(data.view || "").trim().toLowerCase();
+            if (!viewId || !viewIsEnabled(viewId)) return;
+            const params: Record<string, string> = {};
+            if (data.params && typeof data.params === "object") {
+                for (const [key, value] of Object.entries(data.params)) {
+                    if (value === undefined || value === null) continue;
+                    const k = String(key || "").trim();
+                    if (!k || k === "shell" || k === "frameless" || k === "view" || k === "native") continue;
+                    const text = String(value).trim();
+                    if (text) params[k] = text;
+                }
+            }
+            void this.navigate(viewId as ViewId, params);
+        };
         globalThis.addEventListener?.("popstate", onPop as EventListener, true);
+        globalThis.addEventListener?.("message", onMessage as EventListener);
+        this.iframeBridgeCleanup = () => {
+            globalThis.removeEventListener?.("popstate", onPop as EventListener, true);
+            globalThis.removeEventListener?.("message", onMessage as EventListener);
+        };
+        try {
+            globalThis.parent?.postMessage({ type: "cwsp:iframe-ready" }, "*");
+        } catch {
+            /* ignore */
+        }
+    }
+
+    unmount(): void {
+        this.iframeBridgeCleanup?.();
+        this.iframeBridgeCleanup = null;
+        super.unmount();
     }
 
     async mount(container: HTMLElement): Promise<void> {
