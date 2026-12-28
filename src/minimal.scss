@@ -145,9 +145,24 @@
         
 
         /*
-         * INVARIANT: theme is applied on `.app-shell` (MinimalShell.applyTheme).
+         * WHY: theme is applied on `.app-shell` (MinimalShell.applyTheme).
          * Pin readable chrome here — most reliable path inside the shadow tree.
          */
+        &[data-frameless] {
+            .app-shell__nav,
+            .app-shell__status {
+                display: none !important;
+            }
+
+            .app-shell__viewport {
+                grid-template-rows: [shell-nav-row] 0px [shell-main-row] minmax(0, 1fr);
+            }
+
+            .app-shell__content {
+                background: transparent;
+            }
+        }
+
         &[data-theme="light"] {
             @include shell-adaptive-theme(light);
         }

@@ -72,6 +72,26 @@ function isValidNavViewId(id: string): id is typeof MAIN_NAV_ITEMS[number]["id"]
     return VALID_NAV_VIEW_IDS.has(id as any);
 }
 
+const framelessBootRequested = (): boolean => {
+    try {
+        const root = document.documentElement;
+        if (root?.dataset?.cwspFrameless === "1") return true;
+        const sp = new URLSearchParams(location.search || "");
+        const shell = String(sp.get("shell") || "").trim().toLowerCase();
+        const flag = String(sp.get("frameless") || "").trim().toLowerCase();
+        const requested =
+            shell === "frameless" ||
+            shell === "shell-less" ||
+            shell === "shellless" ||
+            flag === "1" ||
+            flag === "true";
+        if (requested && root) root.dataset.cwspFrameless = "1";
+        return requested;
+    } catch {
+        return false;
+    }
+};
+
 // ============================================================================
 // BASIC SHELL IMPLEMENTATION
 // ============================================================================
@@ -118,6 +138,7 @@ export class MinimalShell extends ShellBase {
             </div>
         ` as HTMLElement;
 
+        if (framelessBootRequested()) root.setAttribute("data-frameless", "");
         this.setupNavClickHandlers(root);
         this.setupConnectionSourceButton(root);
         this.setupAdminDoorButton(root);
