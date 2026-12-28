@@ -335,11 +335,41 @@ export class MinimalShell extends ShellBase {
         super.applyTheme(theme);
     }
 
+    private isFramelessIframe(): boolean {
+        try {
+            if (!globalThis.window || globalThis.window.self === globalThis.window.top) return false;
+            const root = document.documentElement;
+            if (root?.dataset?.cwspFrameless === "1") return true;
+            return framelessBootRequested();
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * Frameless iframe embeds are owned by the parent shell. Back must close the parent
+     * window instead of navigating this minimal shell to a home/root state.
+     */
+    private setupFramelessIframeBackBridge(): void {
+        const onPop = (event: PopStateEvent): void => {
+            if (!this.isFramelessIframe()) return;
+            event.stopImmediatePropagation?.();
+            event.preventDefault?.();
+            try {
+                globalThis.parent?.postMessage({ type: "cwsp:iframe-back" }, "*");
+            } catch {
+                /* ignore */
+            }
+        };
+        globalThis.addEventListener?.("popstate", onPop as EventListener, true);
+    }
+
     async mount(container: HTMLElement): Promise<void> {
         await super.mount(container);
 
-        // Setup path-based navigation
-        this.setupPopstateNavigation();
+        // Setup path-based navigation (iframe embeds report Back to the parent shell).
+        if (this.isFramelessIframe()) this.setupFramelessIframeBackBridge();
+        else this.setupPopstateNavigation();
 
         // Capacitor (CWSAndroid): Android runtime permissions + share/process-text bridge.
         void import("boot/capacitor-permissions")
